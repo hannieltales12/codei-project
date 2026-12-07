@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Codei – Trilha de Lógica</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
+<link rel="stylesheet" href="/src/styles.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand"><span class="mark" aria-hidden="true">&lt;/&gt;</span><span>Codei</span></div>
+    <p class="unit" id="unit">U0 · Boas-vindas e nivelamento</p>
+    <div class="xp" role="status" aria-label="Pontos de experiência"><span>XP</span><b id="xp">0</b></div>
+    <div class="prog">
+      <span class="lbl" id="plabel">0 de 8</span>
+      <div class="bar" id="pbar" role="progressbar" aria-label="Perguntas respondidas" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0"><i id="pfill"></i></div>
+    </div>
+  </header>
+
+  <main class="stage" id="view"></main>
+
+  <footer class="foot">
+    <div class="grp">
+      <button class="link" id="btnMap" type="button">Mapa da trilha</button>
+      <button class="link" id="btnAbout" type="button">Ficha técnica</button>
+    </div>
+    <div class="grp">
+      <span id="fslabel">Texto</span>
+      <button class="mini" id="fsDown" type="button" aria-label="Diminuir o texto">A−</button>
+      <button class="mini" id="fsUp" type="button" aria-label="Aumentar o texto">A+</button>
+      <button class="mini" id="btnSound" type="button" aria-pressed="false">Som: desligado</button>
+    </div>
+  </footer>
+  <div id="live" class="sr-only" aria-live="polite"></div>
+</div>
+
+<script type="module" src="/src/app.js"></script>
+</body>
+</html>
