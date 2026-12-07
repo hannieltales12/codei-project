@@ -68,6 +68,43 @@ npm test
 - No Supabase, **Table Editor → sessao**: a linha nova aparece com a `plataforma` certa (`web` no navegador; `pwa` se abriu pelo app instalado).
 - Apague os testes depois: `delete from sessao where turma = 'teste-dev';`
 
+## Exportar os dados para o relatório
+
+Antes da primeira exportação, rode `supabase/03_views.sql` no SQL Editor. Ele pode ser rodado de novo sem problema.
+
+As views trazem a coluna `turma`: a linha `(todas)` soma todo mundo, e as outras separam por turma. Os testes da equipe (turma `teste-dev`) ficam de fora.
+
+| View | Para quê |
+|---|---|
+| `vw_desafio_resumo` | Quais desafios precisam de redesign (coluna `sinal`) |
+| `vw_unidade_criterio_resumo` | Quantos alunos atingiram o critério de 70% em cada unidade |
+| `vw_unidade_criterio` | O mesmo, aluno por aluno (código anônimo) |
+| `vw_funil` | Quantos abriram, começaram, chegaram ao desafio-chefe e concluíram |
+| `vw_tempo_unidade` | Tempo mediano por unidade x 50 minutos previstos |
+| `vw_nivelamento_questao`, `vw_nivelamento_faixa` | Como foi o nivelamento |
+| `vw_minute_paper` | Textos das reflexões (revise antes de publicar) |
+
+### Opção A — script (todas as views de uma vez)
+
+1. No Supabase: **Project Settings → API Keys → Secret keys → Create new secret key**. Copie a chave (`sb_secret_...`).
+2. No `.env` da sua máquina, acrescente a linha `SUPABASE_SECRET_KEY=sb_secret_...`.
+   **Nunca** coloque essa chave no GitHub, no Vercel nem no código: ela lê e apaga tudo. O `.env` já está no `.gitignore`, e o Vite não embute no site variáveis sem o prefixo `VITE_`.
+3. Rode:
+   ```
+   node scripts/exportar_dados.mjs                           # todos os CSV em docs/dados/
+   node scripts/exportar_dados.mjs --turma="BTI 2026.2"      # só uma turma
+   node scripts/exportar_dados.mjs --formato=padrao          # vírgula como separador (Google Sheets, R, Python)
+   ```
+   Por padrão, os CSV usam `;` e vírgula decimal e abrem direto no Excel em português.
+
+### Opção B — pelo painel (sem chave nenhuma)
+
+1. No Supabase, abra **SQL Editor → New query**.
+2. Rode, por exemplo, `select * from vw_desafio_resumo;`.
+3. Acima do resultado, clique em **Export → Download CSV**. Repita para cada view.
+
+Esse caminho usa o login da conta dona do projeto e não exige guardar nenhuma chave.
+
 ## Instalar no celular (para os alunos)
 
 - **Android (Chrome):** abra a URL → menu ⋮ → **Instalar app** (ou "Adicionar à tela inicial").

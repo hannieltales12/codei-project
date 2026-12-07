@@ -5,6 +5,7 @@ import { defineConfig, devices } from '@playwright/test';
 const PROD_URL = process.env.PROD_URL;
 export default defineConfig({
   testDir: 'tests',
+  testMatch: '**/*.spec.js', // tests/sql/*.test.mjs roda com node --test (npm run test:sql)
   timeout: 60_000,
   fullyParallel: true,
   reporter: [['list']],

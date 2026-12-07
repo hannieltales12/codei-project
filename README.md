@@ -63,5 +63,9 @@ Os testes leem o desafio atual por um gancho que só existe com `?e2e` na URL.
 - `src/app.js`: lógica do piloto, movida sem reescrita
 - `src/styles.css`: CSS do piloto
 - `src/config.js`: versão do app
-- `tests/`: testes Playwright
-- `docs/`: piloto original e documentação
+- `src/telemetry.js`, `src/supabase.js`: registro de uso
+- `src/consentimento.js`: aviso de privacidade
+- `supabase/`: SQL do banco (tabelas, segurança e views de avaliação)
+- `scripts/exportar_dados.mjs`: exporta as views em CSV para o relatório
+- `tests/`: testes Playwright (`npm test`) e testes de SQL (`npm run test:sql`)
+- `docs/`: piloto original, [arquitetura](docs/arquitetura.md), [privacidade](docs/privacidade.md), [deploy e exportação](docs/deploy.md)
