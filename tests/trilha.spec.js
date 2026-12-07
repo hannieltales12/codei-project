@@ -257,6 +257,19 @@ test.describe('acessibilidade', () => {
     await expect(page.locator('#h')).toHaveText('Isso aí!');
   });
 
+  test('"Tentar de novo" devolve o foco à resposta, sem erro, fora dos desafios de ordenar', async ({ page }) => {
+    const erros = []; page.on('pageerror', e => erros.push(e));
+    await abrirApp(page);
+    for (const [track, idx, alvo] of [['U3', 1, 'input[name="chopt"]'], ['U3', 0, 'select'], ['U1', 1, '.tool-btn']]) {
+      await abrirDesafioPeloMapa(page, track, idx);
+      await conferir(page, true);
+      await page.click('#retry');
+      await expect(page.locator('#strip')).toBeHidden();
+      await expect(page.locator(`#view ${alvo}`).first()).toBeFocused();
+    }
+    expect(erros).toEqual([]);
+  });
+
   test('sem estouro horizontal na largura da tela', async ({ page }) => {
     await abrirApp(page);
     await abrirDesafioPeloMapa(page, 'U1', 3);

@@ -2405,7 +2405,8 @@ function renderStrip() {
   el.hidden = false;
   $('#retry').onclick = () => {
     S.strip = null; renderStrip();
-    const f = $('.card', $('#board')) || $('.drop', $('#board')) || $('input[name="chopt"], input[name="u2f2c"]', view) || $('.tool-btn, select', view);
+    const board = $('#board'); // só existe nos desafios de ordenar (correção: antes lançava TypeError nos demais)
+    const f = (board && ($('.card', board) || $('.drop', board))) || $('input[name="chopt"], input[name="u2f2c"]', view) || $('.tool-btn, select', view);
     if (f) f.focus();
   };
   const v = $('#vari'); if (v) v.onclick = variation;

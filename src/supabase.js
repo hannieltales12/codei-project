@@ -16,6 +16,9 @@ function gravarSessao(s) {
 
 let sessao = lerSessao();
 let pedidoEmAndamento = null;
+// Se o login falhar (ex.: login anônimo desligado no painel), espera cada vez mais antes de tentar de novo.
+let falhasLogin = 0;
+let proximaTentativaLogin = 0;
 
 async function chamarAuth(caminho, corpo) {
   const r = await fetch(`${URL_BASE}/auth/v1/${caminho}`, {
@@ -40,13 +43,22 @@ async function chamarAuth(caminho, corpo) {
 export async function obterSessao() {
   if (!configurado) return null;
   if (sessao && sessao.expira_em - Date.now() > 60_000) return sessao;
+  if (Date.now() < proximaTentativaLogin) return null;
   if (!pedidoEmAndamento) {
     pedidoEmAndamento = (async () => {
-      if (sessao?.refresh_token) {
-        try { return (sessao = await chamarAuth('token?grant_type=refresh_token', { refresh_token: sessao.refresh_token })); }
-        catch (e) { /* refresh inválido: cai no login anônimo abaixo */ }
+      try {
+        if (sessao?.refresh_token) {
+          try { sessao = await chamarAuth('token?grant_type=refresh_token', { refresh_token: sessao.refresh_token }); }
+          catch (e) { if (navigator.onLine === false) throw e; sessao = null; /* refresh inválido: novo login abaixo */ }
+        }
+        if (!sessao) sessao = await chamarAuth('signup', { data: {} });
+        falhasLogin = 0;
+        return sessao;
+      } catch (e) {
+        falhasLogin++;
+        proximaTentativaLogin = Date.now() + Math.min(600_000, 15_000 * 2 ** falhasLogin);
+        throw e;
       }
-      return (sessao = await chamarAuth('signup', { data: {} }));
     })().finally(() => { pedidoEmAndamento = null; });
   }
   return pedidoEmAndamento;
@@ -55,6 +67,7 @@ export async function obterSessao() {
 /** Esquece a sessão (ex.: token recusado com 401); a próxima chamada a obterSessao() refaz o login. */
 export function descartarSessao() {
   sessao = null;
+  proximaTentativaLogin = 0;
   try { localStorage.removeItem(CHAVE_SESSAO); } catch (e) {}
 }
 

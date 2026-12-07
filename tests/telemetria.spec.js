@@ -30,11 +30,9 @@ const consentir = (context, valor = 'aceito') =>
 
 /** Força um envio imediato (o app também envia sozinho a cada 10 s). */
 const descarregar = page => page.evaluate(() => window.dispatchEvent(new Event('online')));
-// Bug do piloto original (não corrigido, ver relatório): o botão 'Tentar de novo' fora dos desafios de
-// ordenar chama $('.card', $('#board')) com #board inexistente e lança TypeError. Ignorado aqui.
 const errosDoApp = page => {
   const erros = [];
-  page.on('pageerror', e => { if (!/reading 'querySelector'/.test(e.message)) erros.push(e); });
+  page.on('pageerror', e => erros.push(e));
   return erros;
 };
 const tipos = db => db.evento.map(e => e.tipo);
@@ -195,6 +193,23 @@ test.describe('telemetria', () => {
     expect(pedidos).toEqual([]);
     expect(db.auth + db.evento.length + db.sessao.length).toBe(0);
     expect(await fila(page)).toEqual([]);
+  });
+
+  test('login anônimo desligado no painel: app segue, fila guardada, sem insistir no login', async ({ page, context }) => {
+    await consentir(context);
+    let tentativasLogin = 0;
+    await context.route(/\/auth\/v1\//, route => {
+      tentativasLogin++;
+      return route.fulfill({ status: 422, json: { code: 422, error_code: 'anonymous_provider_disabled', msg: 'Anonymous sign-ins are disabled' } });
+    });
+    const erros = errosDoApp(page);
+    await abrirApp(page);
+    await abrirDesafioPeloMapa(page, 'U3', 0);
+    await resolver(page, 1);
+    for (let i = 0; i < 5; i++) { await descarregar(page); await page.waitForTimeout(100); }
+    expect(tentativasLogin).toBe(1);
+    expect((await fila(page)).some(i => i.linha.tipo === 'desafio_concluido')).toBe(true);
+    expect(erros).toEqual([]);
   });
 
   test('sem decisão de consentimento: nada é enviado', async ({ page, context }) => {
