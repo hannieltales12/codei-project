@@ -14,9 +14,15 @@ A aplicação registra o uso de forma anônima, para a fase de Avaliação do mo
 
 O app funciona no navegador do computador e do celular. No celular, também pode ser instalado pelo navegador como app (PWA), no Android e no iPhone, sem loja.
 
+## Endereço
+
+**https://codei-project.vercel.app/**
+
+No celular, abra o endereço e use "Instalar app" (Android) ou "Adicionar à Tela de Início" (iPhone). Veja [docs/deploy.md](docs/deploy.md).
+
 ## Estado
 
-Em migração do piloto de arquivo único para Vite + PWA + Supabase. O piloto original está em [docs/codei-trilha-u0-u3-git.html](docs/codei-trilha-u0-u3-git.html). Abra esse arquivo direto no navegador para ver a versão de referência.
+Publicado com Vite, PWA, Supabase e Vercel. O piloto original está em [docs/codei-trilha-u0-u3-git.html](docs/codei-trilha-u0-u3-git.html). Abra esse arquivo direto no navegador para ver a versão de referência.
 
 O plano completo e as decisões estão em [PROMPT.md](PROMPT.md).
 
@@ -46,6 +52,8 @@ A suíte em `tests/trilha.spec.js` roda contra o build de produção, no desktop
 - compara o app com o piloto original;
 - percorre as unidades errando e acertando;
 - confere o nivelamento, as dicas, o critério de 5 de 7, o mapa, a ficha técnica e a acessibilidade.
+
+Para rodar os mesmos testes contra o site publicado: `PROD_URL=https://codei-project.vercel.app npx playwright test` (no PowerShell: `$env:PROD_URL="https://codei-project.vercel.app"; npx playwright test`).
 
 Os testes leem o desafio atual por um gancho que só existe com `?e2e` na URL.
 

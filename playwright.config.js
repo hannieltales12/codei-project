@@ -1,17 +1,19 @@
 import { defineConfig, devices } from '@playwright/test';
 
 // Os testes rodam contra o build de produção (dist/), servido pelo `vite preview`.
+// Com PROD_URL=https://... rodam contra o site publicado (sem subir servidor local).
+const PROD_URL = process.env.PROD_URL;
 export default defineConfig({
   testDir: 'tests',
   timeout: 60_000,
   fullyParallel: true,
   reporter: [['list']],
   use: {
-    baseURL: 'http://localhost:4173',
+    baseURL: PROD_URL || 'http://localhost:4173',
     reducedMotion: 'reduce',
     trace: 'retain-on-failure'
   },
-  webServer: {
+  webServer: PROD_URL ? undefined : {
     command: 'npm run build && npm run preview -- --strictPort',
     url: 'http://localhost:4173',
     reuseExistingServer: !process.env.CI,

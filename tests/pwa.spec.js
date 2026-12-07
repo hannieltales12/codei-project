@@ -33,9 +33,9 @@ test.describe('PWA', () => {
     expect(installabilityErrors).toEqual([]);
   });
 
-  test('fontes servidas pelo próprio app, sem Google Fonts', async ({ page }) => {
+  test('fontes servidas pelo próprio app, sem Google Fonts', async ({ page, baseURL }) => {
     const externas = [];
-    page.on('request', r => { if (!r.url().startsWith('http://localhost')) externas.push(r.url()); });
+    page.on('request', r => { if (!r.url().startsWith(new URL(baseURL).origin)) externas.push(r.url()); });
     await abrirApp(page);
     await page.evaluate(() => document.fonts.ready);
     const carregadas = await page.evaluate(() => [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family.replace(/"/g, '')));
