@@ -1,3 +1,5 @@
+import { track, iniciarTelemetria } from './telemetry.js';
+
 (() => {
 'use strict';
 const $ = (s, r = document) => r.querySelector(s);
@@ -827,7 +829,7 @@ const NIVEIS = [
   { u: 'U3', t: 'Variáveis, entrada, saída e operações', d: 'Você já domina boa parte da base. A sugestão é começar por variáveis, entrada, saída e operações.' }
 ];
 const SKIP = -1;
-function startPlacement() { S.qi = 0; S.ans = Array(QS.length).fill(null); S.qopts = QS.map(q => shuffle(q.opts.map((_, i) => i))); }
+function startPlacement() { S.qi = 0; S.ans = Array(QS.length).fill(null); S.qopts = QS.map(q => shuffle(q.opts.map((_, i) => i))); track('nivelamento_iniciado', { unidade: 'U0' }); }
 
 const DEFAULT_EX = {
   title: 'Exemplo: fazer um café',
@@ -864,6 +866,13 @@ const ch = () => listOf()[S.cIdx];
 const sc = () => ch().variants[S.vIdx];
 const isOrderType = (t = ch().type) => t === 'order' || t === 'u2_pseudoorder';
 const hintsTotal = () => S.hintsBase + Math.floor(S.level);
+
+/* Telemetria (src/telemetry.js): só acrescenta chamadas track(); não altera a lógica do piloto. */
+const tBase = () => ({ unidade: S.track, desafio: ch().code, variacao: sc().id, treino: S.practice });
+let tNovoDesafio = false;
+function tTentativa(acertou, dados = null) {
+  track('tentativa', { ...tBase(), tentativa: S.totalAttempts, acertou, erros: S.totalAttempts - (acertou ? 1 : 0), dicas: hintsTotal(), dados });
+}
 const u1DoneCount = () => U1_CHALLENGES.filter(c => S.u1Progress[c.code]?.done).length;
 const u1Within2Count = () => U1_CHALLENGES.filter(c => S.u1Progress[c.code]?.within2).length;
 const u1UnlockedNext = () => u1DoneCount() === U1_CHALLENGES.length && u1Within2Count() >= 5;
@@ -938,7 +947,7 @@ function startRun(vIdx, keep) {
     S.u2Answers = Array(v.lines.length).fill('');
   }
   S.sel = null; S.errors = 0; S.level = 0; S.attempts = 0; S.wrong = new Set(); S.strip = null;
-  if (!keep) { S.totalAttempts = 0; S.hintsBase = 0; S.variations = 0; S.started = Date.now(); }
+  if (!keep) { S.totalAttempts = 0; S.hintsBase = 0; S.variations = 0; S.started = Date.now(); tNovoDesafio = true; }
 }
 
 function launchChallenge(track, idx, practice = false) {
@@ -1003,6 +1012,7 @@ const SCREENS = {
       $$('input[name="q"]', view).forEach(r => r.addEventListener('change', () => { S.ans[S.qi] = +r.value; $('#nx').disabled = false; }));
       $('#qf').addEventListener('submit', e => {
         e.preventDefault(); if (S.ans[S.qi] == null) return;
+        { const q = QS[S.qi], a = S.ans[S.qi]; track('nivelamento_resposta', { unidade: 'U0', acertou: a === q.ok, dados: { questao: S.qi + 1, tema: q.tema, alternativa: a === SKIP ? 'nao_sei' : a, acertou: a === q.ok } }); }
         if (S.qi < QS.length - 1) { S.qi++; go('placement'); } else finishPlacement();
       });
       const pv = $('#pv'); if (pv) pv.onclick = () => { S.qi--; go('placement'); };
@@ -1029,11 +1039,11 @@ const SCREENS = {
     </section>`;
     },
     mount() {
-      const next = (tr, escolha) => { S.log.push({ evento: 'ponto_de_entrada', sugerido: NIVEIS[S.placed.nivel].u, escolhido: escolha }); launchChallenge(tr, 0, false); };
+      const next = (tr, escolha) => { S.log.push({ evento: 'ponto_de_entrada', sugerido: NIVEIS[S.placed.nivel].u, escolhido: escolha }); track('ponto_de_entrada', { unidade: 'U0', dados: { sugerido: NIVEIS[S.placed.nivel].u, escolhido: escolha } }); launchChallenge(tr, 0, false); };
       $('#accept').onclick = () => next('U1', 'U1');
       const a2 = $('#acceptU2'); if (a2) a2.onclick = () => next('U2', 'U2');
       const a3 = $('#acceptU3'); if (a3) a3.onclick = () => next('U3', 'U3');
-      $('#openmap').onclick = () => { S.log.push({ evento: 'ponto_de_entrada', sugerido: NIVEIS[S.placed.nivel].u, escolhido: 'mapa' }); go('map'); };
+      $('#openmap').onclick = () => { S.log.push({ evento: 'ponto_de_entrada', sugerido: NIVEIS[S.placed.nivel].u, escolhido: 'mapa' }); track('ponto_de_entrada', { unidade: 'U0', dados: { sugerido: NIVEIS[S.placed.nivel].u, escolhido: 'mapa' } }); go('map'); };
       $('#redo').onclick = () => { startPlacement(); go('placement'); };
     }
   },
@@ -1202,6 +1212,7 @@ senão
     </section>`;
     },
     mount() {
+      if (tNovoDesafio) { tNovoDesafio = false; track('desafio_iniciado', tBase()); }
       $('#check').onclick = check; $('#hint').onclick = askHint;
       const c = ch();
       if (isOrderType(c.type)) {
@@ -1313,10 +1324,11 @@ senão
       const doSend = () => {
         if (!inp.value.trim()) return;
         S.reflection = inp.value.trim(); S.log.push({ evento: 'minute_paper', desafio: ch().code, resposta: S.reflection });
+        track('minute_paper', { unidade: S.track, desafio: ch().code, dados: { texto: S.reflection } });
         $('#ask').hidden = true; $('#bridge').hidden = false; $('#cont2').focus();
       };
       send.onclick = doSend; inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doSend(); } });
-      $('#skip').onclick = () => { S.log.push({ evento: 'minute_paper', desafio: ch().code, resposta: null }); go('closing'); };
+      $('#skip').onclick = () => { S.log.push({ evento: 'minute_paper', desafio: ch().code, resposta: null }); track('minute_paper', { unidade: S.track, desafio: ch().code, dados: { texto: null, pulou: true } }); go('closing'); };
       $('#cont2').onclick = () => go('closing');
       inp.focus();
     }
@@ -2141,6 +2153,7 @@ function failSim(customMsg, errIdx = -1) {
   S.simErrIdx = errIdx;
   S.level = Math.max(S.level, S.errors === 1 ? .5 : S.errors === 2 ? 1 : 2);
   S.strip = { kind: 'error', custom: customMsg };
+  tTentativa(false, { mensagem: customMsg || null, passo: errIdx >= 0 ? errIdx + 1 : null });
   beep(300, .12);
   renderSim();
   renderStrip();
@@ -2339,6 +2352,7 @@ function check() {
     if (!wrong.length) return success();
     S.errors++; S.wrong = new Set(wrong);
     S.level = Math.max(S.level, S.errors === 1 ? .5 : S.errors === 2 ? 1 : 2);
+    tTentativa(false, { itens_errados: wrong });
     S.strip = { kind: 'error' }; beep(300, .1);
     renderBoard(); renderStrip(); announce('Ainda não está certo. ' + $('#strip').innerText);
   } else if (c.type === 'choice' || c.type === 'u2_boss') {
@@ -2347,6 +2361,7 @@ function check() {
     if (S.choiceSel === v.okIdx) return success();
     S.errors++;
     S.level = Math.max(S.level, S.errors === 1 ? .5 : S.errors === 2 ? 1 : 2);
+    tTentativa(false, { escolhida: S.choiceSel });
     S.strip = { kind: 'error' }; beep(300, .1);
     renderStrip(); announce('Ainda não está certo. ' + $('#strip').innerText);
   } else if (['u2_match', 'u2_flowfill', 'u2_blockmap', 'u2_pseudofill', 'u3_trace'].includes(c.type)) {
@@ -2359,6 +2374,7 @@ function check() {
     if (!wrongIdx.length) return success();
     S.errors++; S.wrong = new Set(wrongIdx);
     S.level = Math.max(S.level, S.errors === 1 ? .5 : S.errors === 2 ? 1 : 2);
+    tTentativa(false, { itens_errados: wrongIdx });
     S.strip = { kind: 'error' }; beep(300, .1);
     renderU2Challenge(); renderStrip(); announce('Ainda não está certo. ' + $('#strip').innerText);
   } else {
@@ -2367,6 +2383,7 @@ function check() {
 }
 function askHint() {
   const was = S.level; S.level = S.level < 1 ? 1 : 2;
+  track('dica_pedida', { ...tBase(), erros: S.errors, dicas: hintsTotal(), dados: { nivel: S.level } });
   S.strip = { kind: 'hint', exhausted: was >= 2 }; renderStrip();
   announce($('#strip').innerText);
 }
@@ -2396,7 +2413,10 @@ function renderStrip() {
 function variation() {
   S.hintsBase += Math.floor(S.level); S.variations++;
   S.log.push({ evento: 'variacao_pedida', desafio: ch().code, cenario: sc().id, erros: S.errors });
-  startRun((S.vIdx + 1) % ch().variants.length, true); go('challenge');
+  const tAnterior = { variacao: sc().id, erros: S.errors };
+  startRun((S.vIdx + 1) % ch().variants.length, true);
+  track('variacao_iniciada', { ...tBase(), erros: tAnterior.erros, dados: { variacao_anterior: tAnterior.variacao } });
+  go('challenge');
   announce('Nova situação: ' + sc().name + '.');
 }
 function train() {
@@ -2412,6 +2432,7 @@ function finishPlacement() {
   const nivel = score <= 3 ? 0 : score <= 6 ? 1 : 2;
   S.placed = { score, nivel, temas };
   S.log.push({ evento: 'nivelamento', acertos: score, de: QS.length, por_tema: temas, nao_sei: S.ans.filter(a => a === SKIP).length });
+  track('nivelamento_resultado', { unidade: 'U0', dados: { acertos: score, de: QS.length, nivel_sugerido: NIVEIS[nivel].u, acertos_por_eixo: temas, nao_sei: S.ans.filter(a => a === SKIP).length } });
   go('placeResult');
 }
 
@@ -2430,6 +2451,7 @@ function success() {
     bonus = (hints === 0 || isOptimalHanoi || isFirstTryMaze) ? 5 : 0;
     S.xp += gain + bonus;
   }
+  const tFeitosAntes = listOf().filter(x => prog[x.code]?.done).length;
   prog[c.code] = {
     done: true,
     within2: (prev?.within2 || false) || within2
@@ -2450,6 +2472,19 @@ function success() {
     treino: S.practice || gain === 0,
     xp: gain + bonus
   });
+  tTentativa(true);
+  track('desafio_concluido', {
+    ...tBase(), tentativa: S.totalAttempts, erros: S.totalAttempts - 1, dicas: hints,
+    tempo_ms: Date.now() - S.started, treino: S.practice || gain === 0,
+    dados: { dentro_do_criterio: within2, variacoes: S.variations, xp: gain + bonus }
+  });
+  {
+    const lista = listOf(), feitos = lista.filter(x => prog[x.code]?.done).length;
+    if (feitos === lista.length && tFeitosAntes < lista.length) {
+      const dentro = lista.filter(x => prog[x.code]?.within2).length;
+      track('unidade_concluida', { unidade: S.track, dados: { concluidos: feitos, de: lista.length, dentro_de_2_tentativas: dentro, atingiu_70: S.track === 'GIT' ? null : dentro >= 5 } });
+    }
+  }
   go('success');
 }
 
@@ -2505,6 +2540,7 @@ NARROW.addEventListener('change', () => { if (S.screen === 'challenge' && isOrde
 
 startRun(0);
 render();
+iniciarTelemetria();
 
 /* Gancho para os testes automatizados (Playwright). Só existe com ?e2e na URL; não altera o app. */
 if (new URLSearchParams(location.search).has('e2e')) window.__codei = { S, ch, sc };
