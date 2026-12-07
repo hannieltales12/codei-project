@@ -22,7 +22,38 @@ O plano completo e as decisões estão em [PROMPT.md](PROMPT.md).
 
 ## Pré-requisitos
 
-- Node.js LTS (20 ou 22)
+- Node.js 20 ou mais recente
 - Git
 
-As instruções de execução e publicação serão adicionadas ao fim das próximas fases (`npm run dev`, `npm run build`, `docs/deploy.md`).
+## Como rodar
+
+```
+npm install
+npm run dev        # servidor de desenvolvimento em http://localhost:5173
+npm run build      # gera o site estático em dist/
+npm run preview    # serve o dist/ em http://localhost:4173
+```
+
+## Testes
+
+```
+npx playwright install chromium   # só na primeira vez
+npm test
+```
+
+A suíte em `tests/trilha.spec.js` roda contra o build de produção, no desktop e numa tela de celular (390×844). Ela:
+
+- compara o app com o piloto original;
+- percorre as unidades errando e acertando;
+- confere o nivelamento, as dicas, o critério de 5 de 7, o mapa, a ficha técnica e a acessibilidade.
+
+Os testes leem o desafio atual por um gancho que só existe com `?e2e` na URL.
+
+## Estrutura
+
+- `index.html`: marcação do app
+- `src/app.js`: lógica do piloto, movida sem reescrita
+- `src/styles.css`: CSS do piloto
+- `src/config.js`: versão do app
+- `tests/`: testes Playwright
+- `docs/`: piloto original e documentação
