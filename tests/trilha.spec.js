@@ -12,12 +12,14 @@ const PILOTO = pathToFileURL(path.resolve('docs/codei-trilha-u0-u3-git.html')).h
 
 test.describe('paridade com o piloto', () => {
   test('boas-vindas, nivelamento e ficha técnica idênticos', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('codei:consentimento', JSON.stringify('recusado')));
     const capturar = async url => {
       await page.goto(url);
       const telas = {};
       telas.boasVindas = await page.locator('#view').innerText();
       telas.cabecalho = await page.locator('header.top').innerText();
-      telas.rodape = await page.locator('footer.foot').innerText();
+      // O botão Privacidade é um acréscimo da versão publicada (aviso LGPD); o resto do rodapé é o do piloto.
+      telas.rodape = (await page.locator('footer.foot').innerText()).replace(/\s*Privacidade/, '');
       await page.click('#go');
       for (let i = 0; i < 8; i++) {
         await page.locator('label.opt:has(input[value="-1"])').click();
@@ -37,6 +39,7 @@ test.describe('paridade com o piloto', () => {
   });
 
   test('mesmo estilo computado nos elementos principais', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('codei:consentimento', JSON.stringify('recusado')));
     const estilos = async url => {
       await page.goto(url);
       return page.evaluate(() => ['header.top', '#view', 'footer.foot', '#go', 'h1'].map(s => {

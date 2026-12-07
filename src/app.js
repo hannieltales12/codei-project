@@ -1,4 +1,5 @@
 import { track, iniciarTelemetria } from './telemetry.js';
+import { iniciarConsentimento } from './consentimento.js';
 
 (() => {
 'use strict';
@@ -2542,6 +2543,7 @@ NARROW.addEventListener('change', () => { if (S.screen === 'challenge' && isOrde
 startRun(0);
 render();
 iniciarTelemetria();
+iniciarConsentimento();
 
 /* Gancho para os testes automatizados (Playwright). Só existe com ?e2e na URL; não altera o app. */
 if (new URLSearchParams(location.search).has('e2e')) window.__codei = { S, ch, sc };

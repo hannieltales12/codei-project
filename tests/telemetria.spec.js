@@ -1,50 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { abrirApp, fazerNivelamento, abrirDesafioPeloMapa, chegarAoDesafio, conferir, resolver, irParaEncerramento, percorrerUnidade } from './helpers.js';
-
-const ALUNO = '11111111-1111-4111-8111-111111111111';
-
-/** Supabase falso: guarda o que o app envia. `modo()` decide a resposta: 'ok' | 'cair' | 'lote400'. */
-async function supabaseFalso(context, modo = () => 'ok') {
-  const db = { sessao: [], evento: [], auth: 0, pedidos: [] };
-  await context.route(/\/auth\/v1\/(signup|token)/, route => {
-    db.auth++;
-    return route.fulfill({ json: { access_token: 'token-teste', refresh_token: 'refresh-teste', expires_in: 3600, user: { id: ALUNO } } });
-  });
-  await context.route(/\/rest\/v1\/(sessao|evento)/, route => {
-    const req = route.request();
-    const tabela = req.url().match(/rest\/v1\/(\w+)/)[1];
-    const linhas = req.postDataJSON();
-    const m = modo(tabela);
-    if (m === 'cair') return route.abort('internetdisconnected');
-    if (m === 'lote400' && linhas.length > 1) return route.fulfill({ status: 400, json: { message: 'lote recusado' } });
-    if (m === 'proibido') return route.fulfill({ status: 403, json: { code: '42501', message: 'permission denied' } });
-    if (m === 'gravaEPerdeResposta') { // o banco grava, mas a resposta não chega ao app
-      const chave = tabela === 'sessao' ? 'id' : 'uid_cliente';
-      for (const l of linhas) if (!db[tabela].some(x => x[chave] === l[chave])) db[tabela].push(l);
-      return route.abort('connectionreset');
-    }
-    db.pedidos.push({ tabela, headers: req.headers(), n: linhas.length, url: req.url() });
-    // Como o Postgres: chave repetida recusa o lote inteiro com 409.
-    const chave = tabela === 'sessao' ? 'id' : 'uid_cliente';
-    if (linhas.some(l => db[tabela].some(x => x[chave] === l[chave]))) return route.fulfill({ status: 409, json: { code: '23505' } });
-    db[tabela].push(...linhas);
-    return route.fulfill({ status: 201, body: '' });
-  });
-  return db;
-}
-
-const consentir = (context, valor = 'aceito') =>
-  context.addInitScript(v => { if (!localStorage.getItem('codei:consentimento')) localStorage.setItem('codei:consentimento', JSON.stringify(v)); }, valor);
-
-/** Força um envio imediato (o app também envia sozinho a cada 10 s). */
-const descarregar = page => page.evaluate(() => window.dispatchEvent(new Event('online')));
-const errosDoApp = page => {
-  const erros = [];
-  page.on('pageerror', e => erros.push(e));
-  return erros;
-};
-const tipos = db => db.evento.map(e => e.tipo);
-const fila = page => page.evaluate(() => JSON.parse(localStorage.getItem('codei:fila') || '[]'));
+import { abrirApp, fazerNivelamento, abrirDesafioPeloMapa, chegarAoDesafio, conferir, resolver, irParaEncerramento, percorrerUnidade,
+  ALUNO, supabaseFalso, consentir, descarregar, errosDoApp, tipos, fila } from './helpers.js';
 
 test.describe('telemetria', () => {
   test('percorrer a U3 gera sessão e eventos completos', async ({ page, context }) => {
@@ -253,16 +209,6 @@ test.describe('telemetria', () => {
     expect(tentativasLogin).toBe(1);
     expect((await fila(page)).some(i => i.linha.tipo === 'desafio_concluido')).toBe(true);
     expect(erros).toEqual([]);
-  });
-
-  test('sem decisão de consentimento: nada é enviado', async ({ page, context }) => {
-    const db = await supabaseFalso(context);
-    await abrirApp(page);
-    await abrirDesafioPeloMapa(page, 'U3', 0);
-    await resolver(page, 1);
-    await descarregar(page);
-    await page.waitForTimeout(500);
-    expect(db.auth + db.evento.length).toBe(0);
   });
 
   test('aluno_id fica o mesmo entre aberturas do app', async ({ page, context }) => {

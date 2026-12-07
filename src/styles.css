@@ -311,3 +311,20 @@ p { margin: 0; }
   .meta th { width: 38%; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---------- Consentimento (LGPD) — acréscimo da versão publicada; não existe no piloto ---------- */
+.cs { width: min(600px, calc(100% - 32px)); max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain; padding: 0; border: 2px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--ink); box-shadow: 0 12px 40px rgba(0, 0, 0, .25); }
+.cs::backdrop { background: rgba(10, 20, 28, .55); }
+.cs-corpo { display: flex; flex-direction: column; gap: 12px; padding: 22px 22px 18px; }
+.cs h2 { margin: 0; font-size: 1.3rem; line-height: 1.25; }
+.cs h2:focus { outline: none; }
+.cs ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.cs p { margin: 0; }
+.cs-label { font-weight: 800; }
+.cs-opc { font-weight: 600; color: var(--muted); }
+.cs-atual { padding: 8px 12px; border-radius: 12px; background: var(--accent-soft); color: var(--accent-text); }
+/* Aceitar e recusar sempre visíveis, lado a lado, fixos no rodapé do aviso (recusar tão fácil quanto aceitar). */
+.cs-acoes { display: flex; flex-wrap: wrap; gap: 10px; position: sticky; bottom: 0; margin: 0 -22px -18px; padding: 12px 22px 18px; background: var(--surface); border-top: 1px solid var(--line); }
+.cs-acoes .btn { flex: 1 1 130px; padding: 0 14px; }
+.cs-nota { font-size: .9rem; color: var(--muted); }
+@media (max-width: 640px) { .cs-corpo { padding: 18px 16px 14px; } .cs h2 { font-size: 1.15rem; } .cs-acoes { margin: 0 -16px -14px; padding: 10px 16px 14px; } }

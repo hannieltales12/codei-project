@@ -17,8 +17,11 @@ export async function estado(page) {
   });
 }
 
-export async function abrirApp(page) {
+/** Abre o app. Na primeira abertura aparece o aviso de privacidade: por padrão os testes recusam o envio. */
+export async function abrirApp(page, { consentimento = 'recusado' } = {}) {
   await page.goto(APP);
+  const aviso = page.locator('dialog#consentimento[open]');
+  if (consentimento && await aviso.isVisible()) await page.click(consentimento === 'aceito' ? '#cs-aceitar' : '#cs-recusar');
   await expect(page.locator('#h')).toHaveText('Boas-vindas ao Codei');
 }
 
@@ -213,3 +216,51 @@ export async function percorrerUnidade(page, track, plano) {
     }
   }
 }
+
+/* ---------- Supabase simulado (testes de telemetria e consentimento) ---------- */
+
+export const ALUNO = '11111111-1111-4111-8111-111111111111';
+
+/** Supabase falso: guarda o que o app envia. `modo()` decide a resposta: 'ok' | 'cair' | 'lote400'. */
+export async function supabaseFalso(context, modo = () => 'ok') {
+  const db = { sessao: [], evento: [], auth: 0, pedidos: [] };
+  await context.route(/\/auth\/v1\/(signup|token)/, route => {
+    db.auth++;
+    return route.fulfill({ json: { access_token: 'token-teste', refresh_token: 'refresh-teste', expires_in: 3600, user: { id: ALUNO } } });
+  });
+  await context.route(/\/rest\/v1\/(sessao|evento)/, route => {
+    const req = route.request();
+    const tabela = req.url().match(/rest\/v1\/(\w+)/)[1];
+    const linhas = req.postDataJSON();
+    const m = modo(tabela);
+    if (m === 'cair') return route.abort('internetdisconnected');
+    if (m === 'lote400' && linhas.length > 1) return route.fulfill({ status: 400, json: { message: 'lote recusado' } });
+    if (m === 'proibido') return route.fulfill({ status: 403, json: { code: '42501', message: 'permission denied' } });
+    if (m === 'gravaEPerdeResposta') { // o banco grava, mas a resposta não chega ao app
+      const chave = tabela === 'sessao' ? 'id' : 'uid_cliente';
+      for (const l of linhas) if (!db[tabela].some(x => x[chave] === l[chave])) db[tabela].push(l);
+      return route.abort('connectionreset');
+    }
+    db.pedidos.push({ tabela, headers: req.headers(), n: linhas.length, url: req.url() });
+    // Como o Postgres: chave repetida recusa o lote inteiro com 409.
+    const chave = tabela === 'sessao' ? 'id' : 'uid_cliente';
+    if (linhas.some(l => db[tabela].some(x => x[chave] === l[chave]))) return route.fulfill({ status: 409, json: { code: '23505' } });
+    db[tabela].push(...linhas);
+    return route.fulfill({ status: 201, body: '' });
+  });
+  return db;
+}
+
+export const consentir = (context, valor = 'aceito') =>
+  context.addInitScript(v => { if (!localStorage.getItem('codei:consentimento')) localStorage.setItem('codei:consentimento', JSON.stringify(v)); }, valor);
+
+/** Força um envio imediato (o app também envia sozinho a cada 10 s). */
+export const descarregar = page => page.evaluate(() => window.dispatchEvent(new Event('online')));
+export const errosDoApp = page => {
+  const erros = [];
+  page.on('pageerror', e => erros.push(e));
+  return erros;
+};
+export const tipos = db => db.evento.map(e => e.tipo);
+export const fila = page => page.evaluate(() => JSON.parse(localStorage.getItem('codei:fila') || '[]'));
+
