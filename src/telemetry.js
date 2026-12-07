@@ -112,29 +112,31 @@ export function definirConsentimento(aceito, turmaInformada) {
 
 /* ---------- Envio ---------- */
 
+// Respostas que dizem respeito à LINHA, não à conexão:
+// 409 = já está no banco (reenvio após queda de rede); 400/422 = linha recusada pelas regras do banco.
+// Todo o resto (401, 403, 404, 429, 5xx, rede) mantém os eventos na fila para tentar depois.
+const problemaDaLinha = s => s === 400 || s === 409 || s === 422;
+
 async function enviarLinhas(tabela, itens, opcoes) {
-  const linhas = itens.map(i => i.linha);
-  const conflito = tabela === 'sessao' ? 'id' : 'uid_cliente';
   try {
-    await inserir(tabela, linhas, { ...opcoes, conflito });
-    return itens; // todos enviados
+    await inserir(tabela, itens.map(i => i.linha), opcoes);
+    return itens; // todos gravados
   } catch (e) {
-    if (e.status === 401) { descartarSessao(); throw e; }
-    // Lote recusado pelo banco (ex.: uma linha inválida): tenta uma a uma e descarta só as recusadas,
-    // para uma linha ruim não travar a fila para sempre.
-    if (e.status >= 400 && e.status < 500 && e.status !== 429 && itens.length > 1 && !opcoes.keepalive) {
-      const resolvidos = [];
-      for (const it of itens) {
-        try { await inserir(tabela, [it.linha], { ...opcoes, conflito }); resolvidos.push(it); }
-        catch (e2) {
-          if (e2.status >= 400 && e2.status < 500 && e2.status !== 401 && e2.status !== 429) { log('linha descartada', e2.status, it.linha); resolvidos.push(it); }
-          else throw e2;
-        }
+    if (e.status === 401) descartarSessao();
+    if (!problemaDaLinha(e.status)) throw e;
+    if (itens.length === 1) { if (e.status !== 409) log('linha recusada pelo banco', e.status, itens[0].linha); return itens; }
+    if (opcoes.keepalive) throw e; // no fechamento da página não dá para separar; fica para a próxima abertura
+    // Lote com alguma linha repetida ou inválida: envia uma a uma, para uma linha não travar a fila.
+    const resolvidos = [];
+    for (const it of itens) {
+      try { await inserir(tabela, [it.linha], opcoes); }
+      catch (e2) {
+        if (!problemaDaLinha(e2.status)) { retirar(resolvidos); throw e2; }
+        if (e2.status !== 409) log('linha recusada pelo banco', e2.status, it.linha);
       }
-      return resolvidos;
+      resolvidos.push(it);
     }
-    if (e.status >= 400 && e.status < 500 && e.status !== 429 && itens.length === 1) { log('linha descartada', e.status); return itens; }
-    throw e;
+    return resolvidos;
   }
 }
 

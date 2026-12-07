@@ -14,12 +14,20 @@ async function supabaseFalso(context, modo = () => 'ok') {
     const req = route.request();
     const tabela = req.url().match(/rest\/v1\/(\w+)/)[1];
     const linhas = req.postDataJSON();
-    const m = modo();
+    const m = modo(tabela);
     if (m === 'cair') return route.abort('internetdisconnected');
     if (m === 'lote400' && linhas.length > 1) return route.fulfill({ status: 400, json: { message: 'lote recusado' } });
-    db.pedidos.push({ tabela, headers: req.headers(), n: linhas.length });
+    if (m === 'proibido') return route.fulfill({ status: 403, json: { code: '42501', message: 'permission denied' } });
+    if (m === 'gravaEPerdeResposta') { // o banco grava, mas a resposta não chega ao app
+      const chave = tabela === 'sessao' ? 'id' : 'uid_cliente';
+      for (const l of linhas) if (!db[tabela].some(x => x[chave] === l[chave])) db[tabela].push(l);
+      return route.abort('connectionreset');
+    }
+    db.pedidos.push({ tabela, headers: req.headers(), n: linhas.length, url: req.url() });
+    // Como o Postgres: chave repetida recusa o lote inteiro com 409.
     const chave = tabela === 'sessao' ? 'id' : 'uid_cliente';
-    for (const l of linhas) if (!db[tabela].some(x => x[chave] === l[chave])) db[tabela].push(l); // ignore-duplicates
+    if (linhas.some(l => db[tabela].some(x => x[chave] === l[chave]))) return route.fulfill({ status: 409, json: { code: '23505' } });
+    db[tabela].push(...linhas);
     return route.fulfill({ status: 201, body: '' });
   });
   return db;
@@ -193,6 +201,41 @@ test.describe('telemetria', () => {
     expect(pedidos).toEqual([]);
     expect(db.auth + db.evento.length + db.sessao.length).toBe(0);
     expect(await fila(page)).toEqual([]);
+  });
+
+  test('banco sem permissão (403): eventos ficam na fila, nada é descartado', async ({ page, context }) => {
+    await consentir(context);
+    let modo = 'proibido';
+    const db = await supabaseFalso(context, () => modo);
+    await abrirApp(page);
+    await abrirDesafioPeloMapa(page, 'U3', 0);
+    await resolver(page, 1);
+    await descarregar(page);
+    await page.waitForTimeout(500);
+    const antes = (await fila(page)).filter(i => i.t === 'evento').length;
+    expect(antes).toBeGreaterThanOrEqual(4);
+    modo = 'ok';
+    await descarregar(page);
+    await expect.poll(() => db.evento.length, { timeout: 15_000 }).toBe(antes);
+    expect(await fila(page)).toEqual([]);
+  });
+
+  test('resposta perdida depois de gravar: o reenvio não duplica eventos', async ({ page, context }) => {
+    await consentir(context);
+    let perder = true;
+    const db = await supabaseFalso(context, tabela => (perder && tabela === 'evento' ? 'gravaEPerdeResposta' : 'ok'));
+    await abrirApp(page);
+    await abrirDesafioPeloMapa(page, 'U3', 0);
+    await resolver(page, 1);
+    await descarregar(page);
+    await expect.poll(() => db.evento.length, { timeout: 15_000 }).toBeGreaterThan(0);
+    expect((await fila(page)).length).toBeGreaterThan(0); // o app não sabe que gravou
+    perder = false;
+    await descarregar(page);
+    await expect.poll(() => fila(page), { timeout: 15_000 }).toEqual([]);
+    expect(new Set(db.evento.map(e => e.uid_cliente)).size).toBe(db.evento.length);
+    expect(db.sessao).toHaveLength(1);
+    expect(db.pedidos.every(p => !p.url.includes('on_conflict'))).toBe(true);
   });
 
   test('login anônimo desligado no painel: app segue, fila guardada, sem insistir no login', async ({ page, context }) => {

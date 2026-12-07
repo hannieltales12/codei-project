@@ -76,16 +76,19 @@ export function sessaoAtual() {
   return sessao && sessao.expira_em > Date.now() ? sessao : null;
 }
 
-/** INSERT de várias linhas. Linhas repetidas (mesma chave única) são ignoradas pelo banco. */
-export async function inserir(tabela, linhas, { token, conflito, keepalive = false } = {}) {
-  const r = await fetch(`${URL_BASE}/rest/v1/${tabela}?on_conflict=${conflito}`, {
+/**
+ * INSERT de várias linhas. Não usa on_conflict: ele exige permissão de leitura, que o app não tem.
+ * Uma linha repetida (mesmo id / uid_cliente) faz o banco responder 409, e quem chama trata.
+ */
+export async function inserir(tabela, linhas, { token, keepalive = false } = {}) {
+  const r = await fetch(`${URL_BASE}/rest/v1/${tabela}`, {
     method: 'POST',
     keepalive,
     headers: {
       apikey: CHAVE,
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
-      Prefer: 'return=minimal,resolution=ignore-duplicates'
+      Prefer: 'return=minimal'
     },
     body: JSON.stringify(linhas)
   });
