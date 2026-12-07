@@ -89,6 +89,7 @@ Nome, e-mail, matrícula, CPF, telefone, foto, localização, endereço IP (o ap
 | `codei:turma` | turma digitada |
 | `codei:auth` | sessão do usuário anônimo (só se aceitou) |
 | `codei:fila` | eventos aguardando envio (só se aceitou; esvazia ao enviar) |
+| `codei:progresso` | XP, desafios feitos, resultado do nivelamento e log da Ficha técnica (salvo com ou sem consentimento; nunca é enviado) |
 | `codei:fs`, `codei:snd` | tamanho do texto e som (já existiam no piloto) |
 
 ## Segurança

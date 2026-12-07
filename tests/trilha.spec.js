@@ -185,6 +185,70 @@ test.describe('regras pedagógicas', () => {
   });
 });
 
+/* ---------- Progresso salvo no aparelho ---------- */
+
+test.describe('progresso salvo', () => {
+  test('XP, desafios, nivelamento e log sobrevivem a recarregar a página', async ({ page }) => {
+    await abrirApp(page);
+    await fazerNivelamento(page, 5);
+    await page.click('#acceptU2');
+    await page.click('#goU2');
+    await resolver(page, 1);
+    await irParaEncerramento(page);
+    await page.click('#next');
+    await resolver(page, 3);
+    await irParaEncerramento(page);
+    const antes = await estado(page);
+
+    await page.reload();
+    await expect(page.locator('#h')).toHaveText('Boas-vindas ao Codei'); // abre na tela inicial, como o piloto
+    await expect(page.locator('#xp')).toHaveText(String(antes.xp));
+    const depois = await estado(page);
+    expect(depois.xp).toBe(antes.xp);
+    expect(depois.log).toEqual(antes.log);
+
+    await page.click('#btnMap');
+    await expect(page.locator('#view')).toContainText('Unidade 2 · 2 de 7 concluídos · 1 de 7 dentro do critério');
+    await expect(page.locator('#view')).toContainText('Concluída · 5 de 8 acertos');
+    await page.click('#contNext'); // "Continuar de onde parei" vai para a U1, a primeira com desafio pendente
+    expect((await estado(page)).track).toBe('U1');
+  });
+
+  test('desafio já feito não dá XP de novo depois de recarregar', async ({ page }) => {
+    await abrirApp(page);
+    await abrirDesafioPeloMapa(page, 'U3', 1);
+    await resolver(page, 1);
+    await page.reload();
+    await abrirDesafioPeloMapa(page, 'U3', 1);
+    await expect(page.locator('.eyebrow').first()).toContainText('treino');
+    await resolver(page, 1);
+    await expect(page.locator('.result .big')).toHaveText('Treino');
+    expect((await estado(page)).xp).toBe(15);
+  });
+
+  test('progresso salvo corrompido não quebra o app', async ({ page }) => {
+    const erros = []; page.on('pageerror', e => erros.push(e));
+    await page.addInitScript(() => {
+      localStorage.setItem('codei:consentimento', JSON.stringify('recusado'));
+      localStorage.setItem('codei:progresso', JSON.stringify({ xp: 'muito', u1Progress: [1, 2], placed: { score: 'x' }, log: 'nada' }));
+    });
+    await page.goto(APP);
+    await expect(page.locator('#xp')).toHaveText('0');
+    await page.click('#btnMap');
+    await expect(page.locator('#view')).toContainText('Unidade 1 · 0 de 6 concluídos');
+    expect(erros).toEqual([]);
+  });
+
+  test('JSON inválido no progresso salvo não quebra o app', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('codei:consentimento', JSON.stringify('recusado'));
+      localStorage.setItem('codei:progresso', '{isso não é json');
+    });
+    await page.goto(APP);
+    await expect(page.locator('#h')).toHaveText('Boas-vindas ao Codei');
+  });
+});
+
 /* ---------- Mapa e ficha técnica ---------- */
 
 test.describe('mapa e ficha técnica', () => {

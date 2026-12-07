@@ -860,6 +860,26 @@ const S = {
   fs: store.get('fs', 1), sound: store.get('snd', false), exAnim: false
 };
 
+/* Progresso salvo no aparelho (acréscimo da versão publicada: o piloto perdia XP e progresso ao recarregar).
+   Só restaura o que estiver no formato esperado; dado corrompido é ignorado e o app começa do zero. */
+const PROGRESSO = {
+  xp: v => Number.isFinite(v) && v >= 0,
+  placed: v => v === null || (typeof v === 'object' && Number.isFinite(v.score) && Number.isFinite(v.nivel) && v.temas && typeof v.temas === 'object'),
+  u1Progress: v => !!v && typeof v === 'object' && !Array.isArray(v),
+  u2Progress: v => !!v && typeof v === 'object' && !Array.isArray(v),
+  u3Progress: v => !!v && typeof v === 'object' && !Array.isArray(v),
+  gitProgress: v => !!v && typeof v === 'object' && !Array.isArray(v),
+  log: v => Array.isArray(v)
+};
+{
+  const salvo = store.get('progresso', null);
+  if (salvo && typeof salvo === 'object') Object.entries(PROGRESSO).forEach(([k, ok]) => { if (k in salvo && ok(salvo[k])) S[k] = salvo[k]; });
+}
+function salvarProgresso() {
+  store.set('progresso', Object.fromEntries(Object.keys(PROGRESSO).map(k => [k, k === 'log' ? S.log.slice(-500) : S[k]])));
+}
+window.addEventListener('pagehide', salvarProgresso);
+
 const listOf = (tr = S.track) => tr === 'GIT' ? GIT_CHALLENGES : tr === 'U3' ? U3_CHALLENGES : tr === 'U2' ? U2_CHALLENGES : U1_CHALLENGES;
 const progOf = (tr = S.track) => tr === 'GIT' ? S.gitProgress : tr === 'U3' ? S.u3Progress : tr === 'U2' ? S.u2Progress : S.u1Progress;
 const U2_TYPES = ['u2_match', 'u2_flowfill', 'u2_blockmap', 'u2_pseudofill', 'u2_boss', 'u3_trace'];
@@ -2521,6 +2541,7 @@ function render() {
   if (f && S.screen !== 'reflect') f.focus({ preventScroll: S.screen === 'welcome' });
   if (S.screen !== 'welcome') view.scrollIntoView({ block: 'start', behavior: 'auto' });
   const t = $('h1, h2', view); if (t) announce(t.textContent);
+  salvarProgresso();
 }
 
 /* Rodapé */
